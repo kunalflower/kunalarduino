@@ -11,6 +11,10 @@ on:
       device:
         description: "Board short name: SPIN, WAND, RAINBOW (picks the DEVICE_ID_/DEVICE_KEY_ secrets)"
         required: true
+      deferred:
+        description: "If the board is offline, wait in Arduino Cloud and install when it next connects"
+        type: boolean
+        default: true
 
 concurrency:
   group: upload-${{ inputs.device }}
@@ -65,7 +69,9 @@ jobs:
         run: |
           curl -fsSL https://github.com/arduino/arduino-cloud-cli/releases/latest/download/arduino-cloud-cli_Linux_64bit.tar.gz | tar xz
           BIN=$(ls build/*.ino.bin | head -1)
-          ./arduino-cloud-cli ota upload --device-id "$DEVICE_ID" --file "$BIN"
+          FLAGS=""
+          [ "${{ inputs.deferred }}" = "true" ] && FLAGS="--deferred"
+          ./arduino-cloud-cli ota upload --device-id "$DEVICE_ID" --file "$BIN" $FLAGS
 
       - name: Never keep the secrets file
         if: always()
