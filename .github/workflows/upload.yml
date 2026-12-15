@@ -66,6 +66,7 @@ jobs:
           ARDUINO_CLOUD_CLIENT: ${{ secrets.ARDUINO_CLIENT_ID }}
           ARDUINO_CLOUD_SECRET: ${{ secrets.ARDUINO_CLIENT_SECRET }}
           DEVICE_ID: ${{ secrets[format('DEVICE_ID_{0}', inputs.device)] }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           # release file names include the version, so ask GitHub for the newest Linux build
           gh release download -R arduino/arduino-cloud-cli -p '*Linux_64bit.tar.gz' -O cloud-cli.tgz
