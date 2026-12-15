@@ -1,0 +1,33 @@
+# On every push: compile every sketch that has a board.txt, with dummy secrets,
+# so a broken sketch shows up before anyone tries to upload it.
+name: Compile check
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Install cores + libraries
+        run: |
+          arduino-cli core update-index
+          arduino-cli core install arduino:esp32 arduino:renesas_uno
+          arduino-cli lib install ArduinoIoTCloud Arduino_ConnectionHandler "Adafruit NeoPixel"
+          for f in */*/libraries.txt; do [ -f "$f" ] && while read -r lib; do [ -n "$lib" ] && arduino-cli lib install "$lib"; done < "$f"; done; true
+      - name: Compile each sketch
+        run: |
+          fail=0
+          for b in */*/board.txt; do
+            dir=$(dirname "$b"); fqbn=$(head -1 "$b")
+            printf '#define SECRET_SSID "x"\n#define SECRET_OPTIONAL_PASS "x"\n#define SECRET_DEVICE_KEY "x"\n' > "$dir/arduino_secrets.h"
+            echo "::group::$dir ($fqbn)"
+            arduino-cli compile -b "$fqbn" "$dir" || { echo "::error::$dir failed"; fail=1; }
+            echo "::endgroup::"
+            rm -f "$dir/arduino_secrets.h"
+          done
+          exit $fail

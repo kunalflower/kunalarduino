@@ -1,0 +1,72 @@
+# Compile one sketch and send it to one board over Arduino Cloud (OTA).
+# Started by the Arduino connector's upload_sketch command, or by hand from the Actions tab.
+name: Upload sketch
+
+on:
+  workflow_dispatch:
+    inputs:
+      sketch:
+        description: "Sketch folder, e.g. bubble-vase/BubbleVase_Base"
+        required: true
+      device:
+        description: "Board short name: SPIN, WAND, RAINBOW (picks the DEVICE_ID_/DEVICE_KEY_ secrets)"
+        required: true
+
+concurrency:
+  group: upload-${{ inputs.device }}
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: arduino/setup-arduino-cli@v2
+
+      - name: Read board type from the sketch's board.txt
+        run: echo "FQBN=$(head -1 '${{ inputs.sketch }}/board.txt')" >> "$GITHUB_ENV"
+
+      - name: Install board core + libraries
+        run: |
+          arduino-cli core update-index
+          case "$FQBN" in
+            arduino:esp32:*)          arduino-cli core install arduino:esp32 ;;
+            arduino:renesas_uno:*)    arduino-cli core install arduino:renesas_uno ;;
+          esac
+          arduino-cli lib install ArduinoIoTCloud Arduino_ConnectionHandler "Adafruit NeoPixel"
+          if [ -f "${{ inputs.sketch }}/libraries.txt" ]; then
+            while read -r lib; do [ -n "$lib" ] && arduino-cli lib install "$lib"; done < "${{ inputs.sketch }}/libraries.txt"
+          fi
+
+      - name: Write secrets file (never committed)
+        env:
+          WIFI_SSID: ${{ secrets.WIFI_SSID }}
+          WIFI_PASS: ${{ secrets.WIFI_PASS }}
+          DEVICE_KEY: ${{ secrets[format('DEVICE_KEY_{0}', inputs.device)] }}
+        run: |
+          [ -n "$DEVICE_KEY" ] || { echo "No secret DEVICE_KEY_${{ inputs.device }}"; exit 1; }
+          cat > "${{ inputs.sketch }}/arduino_secrets.h" <<EOT
+          #define SECRET_SSID "$WIFI_SSID"
+          #define SECRET_OPTIONAL_PASS "$WIFI_PASS"
+          #define SECRET_DEVICE_KEY "$DEVICE_KEY"
+          EOT
+
+      - name: Compile
+        run: |
+          arduino-cli compile -b "$FQBN" --output-dir build "${{ inputs.sketch }}"
+          ls -la build
+
+      - name: Upload over the air
+        env:
+          ARDUINO_CLOUD_CLIENT: ${{ secrets.ARDUINO_CLIENT_ID }}
+          ARDUINO_CLOUD_SECRET: ${{ secrets.ARDUINO_CLIENT_SECRET }}
+          DEVICE_ID: ${{ secrets[format('DEVICE_ID_{0}', inputs.device)] }}
+        run: |
+          curl -fsSL https://github.com/arduino/arduino-cloud-cli/releases/latest/download/arduino-cloud-cli_Linux_64bit.tar.gz | tar xz
+          BIN=$(ls build/*.ino.bin | head -1)
+          ./arduino-cloud-cli ota upload --device-id "$DEVICE_ID" --file "$BIN"
+
+      - name: Never keep the secrets file
+        if: always()
+        run: rm -f "${{ inputs.sketch }}/arduino_secrets.h"
