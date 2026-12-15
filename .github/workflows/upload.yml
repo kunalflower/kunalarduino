@@ -67,7 +67,9 @@ jobs:
           ARDUINO_CLOUD_SECRET: ${{ secrets.ARDUINO_CLIENT_SECRET }}
           DEVICE_ID: ${{ secrets[format('DEVICE_ID_{0}', inputs.device)] }}
         run: |
-          curl -fsSL https://github.com/arduino/arduino-cloud-cli/releases/latest/download/arduino-cloud-cli_Linux_64bit.tar.gz | tar xz
+          # release file names include the version, so ask GitHub for the newest Linux build
+          gh release download -R arduino/arduino-cloud-cli -p '*Linux_64bit.tar.gz' -O cloud-cli.tgz
+          tar xzf cloud-cli.tgz
           BIN=$(ls build/*.ino.bin | head -1)
           FLAGS=""
           [ "${{ inputs.deferred }}" = "true" ] && FLAGS="--deferred"
