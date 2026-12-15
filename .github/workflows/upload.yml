@@ -33,9 +33,11 @@ jobs:
 
       - name: Install board core + libraries
         run: |
-          arduino-cli core update-index
+          URL=https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index --additional-urls $URL
           case "$FQBN" in
             arduino:esp32:*)          arduino-cli core install arduino:esp32 ;;
+            esp32:esp32:*)            arduino-cli core install esp32:esp32 --additional-urls $URL ;;
             arduino:renesas_uno:*)    arduino-cli core install arduino:renesas_uno ;;
           esac
           arduino-cli lib install ArduinoIoTCloud Arduino_ConnectionHandler "Adafruit NeoPixel"

@@ -15,8 +15,10 @@ jobs:
       - uses: arduino/setup-arduino-cli@v2
       - name: Install cores + libraries
         run: |
-          arduino-cli core update-index
+          URL=https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index --additional-urls $URL
           arduino-cli core install arduino:esp32 arduino:renesas_uno
+          arduino-cli core install esp32:esp32 --additional-urls $URL
           arduino-cli lib install ArduinoIoTCloud Arduino_ConnectionHandler "Adafruit NeoPixel"
           for f in */*/libraries.txt; do [ -f "$f" ] && while read -r lib; do [ -n "$lib" ] && arduino-cli lib install "$lib"; done < "$f"; done; true
       - name: Compile each sketch
