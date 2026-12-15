@@ -25,7 +25,7 @@
 
   WHY NO SERIAL MONITOR ON THIS BOARD
     The classic ESP32 has exactly 3 serial ports (UARTs). We need all 3 for the
-    radars, so UART0 (normally the USB Serial Monitor) is moved to pins 32/33 for
+    radars, so UART0 (normally the USB Serial Monitor) is moved to pins 34/33 for
     radar 3. Watch baseStatus in Arduino Cloud instead. USB uploading still works:
     the chip's built-in loader uses its own pins at reset.
 */
@@ -50,9 +50,9 @@ struct RadarWiring {
 };
 
 RadarWiring radarWiring[3] = {
-  { &Serial2, 16, 17,  60.0, false },   // radar 1: RX2 / TX2
-  { &Serial1, 26, 27, 180.0, false },   // radar 2: D26 / D27
-  { &Serial0, 32, 33, 300.0, false },   // radar 3: D32 / D33 (this is the USB-console UART, moved)
+  { &Serial1, 26, 27,  60.0, false },   // radar 1: TX -> D26
+  { &Serial2, 16, 17, 180.0, false },   // radar 2: TX -> RX2 (GPIO16)
+  { &Serial0, 34, 33, 300.0, false },   // radar 3: TX -> D34 (this is the USB-console UART, moved)
 };
 // If a radar shows people on the wrong side of the vase, swap its angleDeg
 // with the radar it was confused with. Wave at one radar at a time and watch
